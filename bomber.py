@@ -2,22 +2,23 @@
 # -*- coding: UTF-8 -*-
 
 import os
-import shutil
 import sys
-import subprocess
 import string
 import random
 import json
 import re
-import time
 import argparse
-import zipfile
 from pathlib import Path
-from io import BytesIO
-
-from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from utils.decorators import MessageDecorator
+
+# Windows consoles/pipes default to cp1252, which cannot encode the banner
+# or decorator glyphs; force UTF-8 (lossy) before anything is printed.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, OSError, ValueError):
+        pass
 
 try:
     import requests
@@ -43,8 +44,8 @@ def readisdc():
 
 def get_version():
     try:
-        return open(".version", "r").read().strip()
-    except Exception:
+        return (BASE_DIR / ".version").read_text(encoding="utf-8").strip()
+    except OSError:
         return '1.0'
 
 
@@ -78,12 +79,8 @@ def bann_text():
 
 
 def check_intr():
-    try:
-        requests.get("https://motherfuckingwebsite.com")
-    except Exception:
-        bann_text()
-        mesgdcrt.FailureMessage("Poor internet connection detected")
-        sys.exit(2)
+    # Disabled in this maintenance fork: no network probe is performed.
+    return
 
 
 def format_phone(num):
@@ -92,115 +89,26 @@ def format_phone(num):
 
 
 def do_zip_update():
-    success = False
-    if DEBUG_MODE:
-        zip_url = "https://github.com/TheSpeedX/TBomb/archive/dev.zip"
-        dir_name = "TBomb-dev"
-    else:
-        zip_url = "https://github.com/TheSpeedX/TBomb/archive/master.zip"
-        dir_name = "TBomb-master"
-    print(ALL_COLORS[0]+"Downloading ZIP ... "+RESET_ALL)
-    response = requests.get(zip_url)
-    if response.status_code == 200:
-        zip_content = response.content
-        try:
-            with zipfile.ZipFile(BytesIO(zip_content)) as zip_file:
-                for member in zip_file.namelist():
-                    filename = os.path.split(member)
-                    if not filename[1]:
-                        continue
-                    new_filename = os.path.join(
-                        filename[0].replace(dir_name, "."),
-                        filename[1])
-                    source = zip_file.open(member)
-                    target = open(new_filename, "wb")
-                    with source, target:
-                        shutil.copyfileobj(source, target)
-            success = True
-        except Exception:
-            mesgdcrt.FailureMessage("Error occured while extracting !!")
-    if success:
-        mesgdcrt.SuccessMessage("TBomb was updated to the latest version")
-        mesgdcrt.GeneralMessage(
-            "Please run the script again to load the latest version")
-    else:
-        mesgdcrt.FailureMessage("Unable to update TBomb.")
-        mesgdcrt.WarningMessage(
-            "Grab The Latest one From https://github.com/TheSpeedX/TBomb.git")
-
-    sys.exit()
+    mesgdcrt.WarningMessage("Remote self-update is disabled in this maintenance fork.")
+    return
 
 
 def do_git_update():
-    success = False
-    try:
-        print(ALL_COLORS[0]+"UPDATING "+RESET_ALL, end='')
-        process = subprocess.Popen("git checkout . && git pull ",
-                                   shell=True,
-                                   stdout=subprocess.PIPE,
-                                   stderr=subprocess.STDOUT)
-        while process:
-            print(ALL_COLORS[0]+'.'+RESET_ALL, end='')
-            time.sleep(1)
-            returncode = process.poll()
-            if returncode is not None:
-                break
-        success = not process.returncode
-    except Exception:
-        success = False
-    print("\n")
-
-    if success:
-        mesgdcrt.SuccessMessage("TBomb was updated to the latest version")
-        mesgdcrt.GeneralMessage(
-            "Please run the script again to load the latest version")
-    else:
-        mesgdcrt.FailureMessage("Unable to update TBomb.")
-        mesgdcrt.WarningMessage("Make Sure To Install 'git' ")
-        mesgdcrt.GeneralMessage("Then run command:")
-        print(
-            "git checkout . && "
-            "git pull https://github.com/TheSpeedX/TBomb.git HEAD")
-    sys.exit()
+    mesgdcrt.WarningMessage("Remote self-update is disabled in this maintenance fork.")
+    return
 
 
 def update():
-    if shutil.which('git'):
-        do_git_update()
-    else:
-        do_zip_update()
+    mesgdcrt.WarningMessage("Remote self-update is disabled in this maintenance fork.")
+    return
 
 
 def check_for_updates():
-    if DEBUG_MODE:
-        mesgdcrt.WarningMessage(
-            "DEBUG MODE Enabled! Auto-Update check is disabled.")
-        return
-    mesgdcrt.SectionMessage("Checking for updates")
-    fver = requests.get(
-        "https://raw.githubusercontent.com/TheSpeedX/TBomb/master/.version"
-    ).text.strip()
-    if fver != __VERSION__:
-        mesgdcrt.WarningMessage("An update is available")
-        mesgdcrt.GeneralMessage("Starting update...")
-        update()
-    else:
-        mesgdcrt.SuccessMessage("TBomb is up-to-date")
-        mesgdcrt.GeneralMessage("Starting TBomb")
+    return
 
 
 def notifyen():
-    try:
-        if DEBUG_MODE:
-            url = "https://github.com/TheSpeedX/TBomb/raw/dev/.notify"
-        else:
-            url = "https://github.com/TheSpeedX/TBomb/raw/master/.notify"
-        noti = requests.get(url).text.upper()
-        if len(noti) > 10:
-            mesgdcrt.SectionMessage("NOTIFICATION: " + noti)
-            print()
-    except Exception:
-        pass
+    return
 
 
 def get_phone_info():
@@ -251,7 +159,7 @@ def pretty_print(cc, target, success, failed):
     mesgdcrt.SuccessMessage("TBomb was created by SpeedX")
 
 
-def workernode(mode, cc, target, count, delay, max_threads):
+def workernode(mode, cc, target, count, delay, max_threads, prompt=True):
     """Local-only simulation; no network requests are made."""
     clr()
     mesgdcrt.SectionMessage("TBomb SAFE DRY-RUN")
@@ -261,8 +169,9 @@ def workernode(mode, cc, target, count, delay, max_threads):
     mesgdcrt.GeneralMessage("Workers       : " + str(max_threads) + " (display only)")
     mesgdcrt.WarningMessage("No real phone number or email address is used.")
     mesgdcrt.SuccessMessage("No SMS, calls, emails, or external API requests were sent.")
-    input(mesgdcrt.CommandMessage("Press [ENTER] to return"))
-    bann_text()
+    if prompt:
+        input(mesgdcrt.CommandMessage("Press [ENTER] to return"))
+        bann_text()
 
 def selectnode(mode="sms"):
     mode = mode.lower().strip()
@@ -328,8 +237,8 @@ if sys.version_info[0] != 3:
 
 try:
     country_codes = readisdc()["isdcodes"]
-except FileNotFoundError:
-    update()
+except Exception as exc:
+    raise SystemExit("Unable to load local country data: " + str(exc)) from exc
 
 
 __VERSION__ = get_version()
@@ -383,6 +292,14 @@ if __name__ == "__main__":
         print("Contributors: ", " ".join(__CONTRIBUTORS__))
     elif args.update:
         mesgdcrt.WarningMessage("Remote self-update is disabled in this maintenance fork.")
+    elif args.dry_run:
+        dry_mode = "mail" if args.mail else "call" if args.call else "sms"
+        if dry_mode == "mail":
+            workernode(dry_mode, "", "dry-run@example.invalid",
+                       count=1, delay=0, max_threads=1, prompt=False)
+        else:
+            workernode(dry_mode, "000", "0000000",
+                       count=1, delay=0, max_threads=1, prompt=False)
     elif args.mail:
         selectnode(mode="mail")
     elif args.call:
