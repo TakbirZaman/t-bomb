@@ -12,6 +12,7 @@ import re
 import time
 import argparse
 import zipfile
+from pathlib import Path
 from io import BytesIO
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -29,10 +30,15 @@ except ImportError:
     sys.exit(1)
 
 
+BASE_DIR = Path(__file__).resolve().parent
+
 def readisdc():
-    with open("isdcodes.json") as file:
-        isdcodes = json.load(file)
-    return isdcodes
+    data_file = BASE_DIR / "isdcodes.json"
+    try:
+        with data_file.open(encoding="utf-8") as file:
+            return json.load(file)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise RuntimeError("Unable to load local country data: " + str(exc)) from exc
 
 
 def get_version():
