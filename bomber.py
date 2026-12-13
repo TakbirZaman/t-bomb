@@ -17,7 +17,6 @@ from io import BytesIO
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from utils.decorators import MessageDecorator
-from utils.provider import APIProvider
 
 try:
     import requests
@@ -247,77 +246,31 @@ def pretty_print(cc, target, success, failed):
 
 
 def workernode(mode, cc, target, count, delay, max_threads):
-
-    api = APIProvider(cc, target, mode, delay=delay)
+    """Local-only simulation; no network requests are made."""
     clr()
-    mesgdcrt.SectionMessage("Gearing up the Bomber - Please be patient")
-    mesgdcrt.GeneralMessage(
-        "Please stay connected to the internet during bombing")
-    mesgdcrt.GeneralMessage("API Version   : " + api.api_version)
-    mesgdcrt.GeneralMessage("Target        : " + cc + target)
-    mesgdcrt.GeneralMessage("Amount        : " + str(count))
-    mesgdcrt.GeneralMessage("Threads       : " + str(max_threads) + " threads")
-    mesgdcrt.GeneralMessage("Delay         : " + str(delay) +
-                            " seconds")
-    mesgdcrt.WarningMessage(
-        "This tool was made for fun and research purposes only")
-    print()
-    input(mesgdcrt.CommandMessage(
-        "Press [CTRL+Z] to suspend the bomber or [ENTER] to resume it"))
-
-    if len(APIProvider.api_providers) == 0:
-        mesgdcrt.FailureMessage("Your country/target is not supported yet")
-        mesgdcrt.GeneralMessage("Feel free to reach out to us")
-        input(mesgdcrt.CommandMessage("Press [ENTER] to exit"))
-        bann_text()
-        sys.exit()
-
-    success, failed = 0, 0
-    while success < count:
-        with ThreadPoolExecutor(max_workers=max_threads) as executor:
-            jobs = []
-            for i in range(count-success):
-                jobs.append(executor.submit(api.hit))
-
-            for job in as_completed(jobs):
-                result = job.result()
-                if result is None:
-                    mesgdcrt.FailureMessage(
-                        "Bombing limit for your target has been reached")
-                    mesgdcrt.GeneralMessage("Try Again Later !!")
-                    input(mesgdcrt.CommandMessage("Press [ENTER] to exit"))
-                    bann_text()
-                    sys.exit()
-                if result:
-                    success += 1
-                else:
-                    failed += 1
-                clr()
-                pretty_print(cc, target, success, failed)
-    print("\n")
-    mesgdcrt.SuccessMessage("Bombing completed!")
-    time.sleep(1.5)
+    mesgdcrt.SectionMessage("TBomb SAFE DRY-RUN")
+    mesgdcrt.GeneralMessage("Mode          : " + mode.upper())
+    mesgdcrt.GeneralMessage("Simulated jobs: " + str(count))
+    mesgdcrt.GeneralMessage("Delay setting : " + str(delay) + " seconds (display only)")
+    mesgdcrt.GeneralMessage("Workers       : " + str(max_threads) + " (display only)")
+    mesgdcrt.WarningMessage("No real phone number or email address is used.")
+    mesgdcrt.SuccessMessage("No SMS, calls, emails, or external API requests were sent.")
+    input(mesgdcrt.CommandMessage("Press [ENTER] to return"))
     bann_text()
-    sys.exit()
-
 
 def selectnode(mode="sms"):
     mode = mode.lower().strip()
     try:
         clr()
         bann_text()
-        check_intr()
-        check_for_updates()
-        notifyen()
+        mesgdcrt.WarningMessage("SAFE DRY-RUN enforced; network features are disabled.")
 
         max_limit = {"sms": 500, "call": 15, "mail": 200}
         cc, target = "", ""
         if mode in ["sms", "call"]:
-            cc, target = get_phone_info()
-            if cc != "91":
-                max_limit.update({"sms": 100})
+            cc, target = "000", "0000000"
         elif mode == "mail":
-            target = get_mail_info()
+            target = "dry-run@example.invalid"
         else:
             raise KeyboardInterrupt
 
@@ -421,7 +374,7 @@ if __name__ == "__main__":
     elif args.contributors:
         print("Contributors: ", " ".join(__CONTRIBUTORS__))
     elif args.update:
-        update()
+        mesgdcrt.WarningMessage("Remote self-update is disabled in this maintenance fork.")
     elif args.mail:
         selectnode(mode="mail")
     elif args.call:
