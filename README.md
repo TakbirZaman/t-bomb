@@ -245,3 +245,20 @@ Give a ★ if you like this project!
 
 <p align="right"> Last FAQ Update: 08.08.2021 </p>
 "# t-bomb" 
+
+
+## Windows setup — safe maintenance branch
+
+This branch is restricted to local-only dry-run testing. SMS, call, and email
+dispatch are disabled, as are provider network requests and remote self-updates.
+
+PowerShell:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python .\bomber.py --dry-run
+```
+
+The dry-run uses placeholder data and does not contact messaging providers.
