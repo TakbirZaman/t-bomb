@@ -1,6 +1,7 @@
 """Opt-in, rate-limited SMS service using Twilio Programmable Messaging."""
 from __future__ import annotations
 import hashlib, hmac, os, re, sqlite3
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from functools import wraps
 from pathlib import Path
@@ -14,10 +15,18 @@ ALLOWED_STATUSES = {"accepted", "queued", "sending", "sent", "delivered", "undel
 def utc_now():
     return datetime.now(timezone.utc).isoformat()
 
+@contextmanager
 def _connect(path):
     conn = sqlite3.connect(path)
     conn.row_factory = sqlite3.Row
-    return conn
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 def _init_db(path):
     Path(path).parent.mkdir(parents=True, exist_ok=True)
