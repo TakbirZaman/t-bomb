@@ -8,6 +8,7 @@ import random
 import json
 import re
 import argparse
+import math
 from pathlib import Path
 
 from utils.decorators import MessageDecorator
@@ -227,33 +228,33 @@ def selectnode(mode="sms"):
                 message = ("Enter number of {type}".format(type=mode.upper()) +
                            " to send (Max {limit}): ".format(limit=limit))
                 count = int(input(mesgdcrt.CommandMessage(message)).strip())
-                if count > limit or count == 0:
-                    mesgdcrt.WarningMessage("You have requested " + str(count)
-                                            + " {type}".format(
-                                                type=mode.upper()))
-                    mesgdcrt.GeneralMessage(
-                        "Automatically capping the value"
-                        " to {limit}".format(limit=limit))
+                if count < 1:
+                    raise ValueError("job count must be at least 1")
+                if count > limit:
+                    mesgdcrt.WarningMessage("Requested count exceeds the mode limit.")
+                    mesgdcrt.GeneralMessage(f"Capping the value to {limit}.")
                     count = limit
                 delay = float(input(
                     mesgdcrt.CommandMessage("Enter delay time (in seconds): "))
                     .strip())
-                # delay = 0
-                max_thread_limit = (count//10) if (count//10) > 0 else 1
+                if not math.isfinite(delay) or delay < 0:
+                    raise ValueError("delay must be a finite, non-negative number")
+                max_thread_limit = (count // 10) if (count // 10) > 0 else 1
                 max_threads = int(input(
                     mesgdcrt.CommandMessage(
                         "Enter Number of Thread (Recommended: {max_limit}): "
                         .format(max_limit=max_thread_limit)))
                     .strip())
-                max_threads = max_threads if (
-                    max_threads > 0) else max_thread_limit
-                if (count < 0 or delay < 0):
-                    raise Exception
+                if max_threads < 1:
+                    max_threads = max_thread_limit
+                if max_threads > count:
+                    mesgdcrt.WarningMessage("Worker count cannot exceed job count; capping it.")
+                    max_threads = count
                 break
             except KeyboardInterrupt as ki:
                 raise ki
-            except Exception:
-                mesgdcrt.FailureMessage("Read Instructions Carefully !!!")
+            except ValueError as exc:
+                mesgdcrt.FailureMessage("Invalid input: " + str(exc))
                 print()
 
         workernode(mode, cc, target, count, delay, max_threads)
