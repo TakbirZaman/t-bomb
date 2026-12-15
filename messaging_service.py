@@ -103,7 +103,7 @@ def create_app(test_config=None):
             if not consent or consent["active"] != 1:
                 return jsonify(error="no active recipient opt-in on record"), 403
             recent = conn.execute("""SELECT COUNT(*) AS n FROM messages
-                WHERE phone=? AND created_at >= datetime('now', ? )""", (phone, `-${int(app.config['RECIPIENT_COOLDOWN_SECONDS'])} seconds`)).fetchone()["n"]
+                WHERE phone=? AND created_at >= datetime('now', ? )""", (phone, '-' + str(int(app.config['RECIPIENT_COOLDOWN_SECONDS'])) + ' seconds')).fetchone()["n"]
             daily = conn.execute("""SELECT COUNT(*) AS n FROM messages
                 WHERE created_at >= datetime('now', '-1 day')""").fetchone()["n"]
         if recent:
