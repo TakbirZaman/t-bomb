@@ -1,1 +1,1 @@
-""""Supported, consent-based messaging providers."""
+"""Supported, consent-based messaging providers."""
