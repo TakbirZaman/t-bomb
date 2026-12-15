@@ -48,6 +48,18 @@ class MaintenanceTests(unittest.TestCase):
             self.assertTrue(bomber.run_self_check())
         self.assertIn("Network dispatch: disabled (expected)", output.getvalue())
 
+    def test_interactive_input_rejects_invalid_count_and_nonfinite_delay(self):
+        answers = ["0", "2", "nan", "2", "0.5", "99"]
+        output = io.StringIO()
+        with patch.object(bomber, "clr"), patch.object(bomber, "bann_text"), \\
+             patch.object(bomber, "workernode") as worker, \\
+             patch("builtins.input", side_effect=answers), \\
+             contextlib.redirect_stdout(output):
+            bomber.selectnode("sms")
+        worker.assert_called_once_with("sms", "", "", 2, 0.5, 2)
+        self.assertIn("job count must be at least 1", output.getvalue())
+        self.assertIn("finite, non-negative", output.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()
