@@ -55,6 +55,20 @@ The service records provider acceptance separately from later callback delivery 
 
 ## Sandbox versus live delivery
 
+### Non-billable provider API smoke test
+
+If you already have legacy Twilio test credentials, run a real HTTPS API request without sending a handset message:
+
+~~~powershell
+$env:TWILIO_TEST_MODE = "1"
+$env:TWILIO_TEST_ACCOUNT_SID = "AC..."
+$env:TWILIO_TEST_AUTH_TOKEN = "..."
+python scripts/twilio_sandbox_smoke.py
+~~~
+
+The script refuses to run unless TWILIO_TEST_MODE=1 and uses Twilio's documented magic test sender and recipient. It proves API authentication/request acceptance only. Twilio states that test-credential messages do not reach phones and do not trigger callbacks. New Twilio Console accounts may not be able to create legacy test credentials; a trial account is the alternative, but trial messages are real messages to verified recipients.
+
+
 Twilio legacy test credentials can validate request formatting and simulate accepted/rejected creation, but test-credential messages do not reach phones and do not trigger status callbacks. A trial/live account and publicly reachable HTTPS callback are required to verify real carrier delivery.
 
 No Twilio credentials are present in this repository. CI can test the application with mocked provider calls, but a real sandbox request and callback cannot be executed until test credentials are configured as environment variables. Never send credentials in chat or commit them.
