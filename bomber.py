@@ -2,44 +2,83 @@
 # -*- coding: UTF-8 -*-
 
 import os
-import shutil
 import sys
-import subprocess
 import string
 import random
 import json
 import re
-import time
 import argparse
-import zipfile
-from io import BytesIO
-
-from concurrent.futures import ThreadPoolExecutor, as_completed
+import math
+from pathlib import Path
 
 from utils.decorators import MessageDecorator
-from utils.provider import APIProvider
+
+# Windows consoles/pipes default to cp1252, which cannot encode the banner
+# or decorator glyphs; force UTF-8 (lossy) before anything is printed.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, OSError, ValueError):
+        pass
 
 try:
-    import requests
     from colorama import Fore, Style
-except ImportError:
-    print("\tSome dependencies could not be imported (possibly not installed)")
-    print(
-        "Type `pip3 install -r requirements.txt` to "
-        " install all required packages")
-    sys.exit(1)
+except ImportError as exc:
+    dependency = getattr(exc, "name", None) or "a required package"
+    raise SystemExit(
+        f"Missing dependency: {dependency}.\n"
+        f"Install project dependencies with: "
+        f'"{sys.executable}" -m pip install -r requirements.txt'
+    ) from exc
 
+
+BASE_DIR = Path(__file__).resolve().parent
 
 def readisdc():
-    with open("isdcodes.json") as file:
-        isdcodes = json.load(file)
-    return isdcodes
+    data_file = BASE_DIR / "isdcodes.json"
+    try:
+        with data_file.open(encoding="utf-8") as file:
+            return json.load(file)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise RuntimeError("Unable to load local country data: " + str(exc)) from exc
+
+
+def run_self_check():
+    """Validate local runtime data and confirm network dispatch stays disabled."""
+    country_data = readisdc()
+    if not isinstance(country_data.get("isdcodes"), dict):
+        raise RuntimeError("isdcodes.json has an invalid schema: expected an 'isdcodes' object")
+
+    provider_path = BASE_DIR / "apidata.json"
+    try:
+        with provider_path.open(encoding="utf-8") as stream:
+            provider_data = json.load(stream)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise RuntimeError("Unable to load local provider data: " + str(exc)) from exc
+    if not isinstance(provider_data, dict):
+        raise RuntimeError("apidata.json has an invalid schema: expected a JSON object")
+
+    from utils.provider import APIProvider
+    provider = APIProvider("880", "0000000", "sms")
+    try:
+        provider.request()
+    except RuntimeError as exc:
+        if "disabled" not in str(exc).lower():
+            raise
+    else:
+        raise RuntimeError("Network dispatch guard is not active")
+
+    print("Environment check: OK")
+    print("Country data: OK")
+    print("Provider data: OK")
+    print("Network dispatch: disabled (expected)")
+    return True
 
 
 def get_version():
     try:
-        return open(".version", "r").read().strip()
-    except Exception:
+        return (BASE_DIR / ".version").read_text(encoding="utf-8").strip()
+    except OSError:
         return '1.0'
 
 
@@ -73,12 +112,8 @@ def bann_text():
 
 
 def check_intr():
-    try:
-        requests.get("https://motherfuckingwebsite.com")
-    except Exception:
-        bann_text()
-        mesgdcrt.FailureMessage("Poor internet connection detected")
-        sys.exit(2)
+    # Disabled in this maintenance fork: no network probe is performed.
+    return
 
 
 def format_phone(num):
@@ -87,115 +122,26 @@ def format_phone(num):
 
 
 def do_zip_update():
-    success = False
-    if DEBUG_MODE:
-        zip_url = "https://github.com/TheSpeedX/TBomb/archive/dev.zip"
-        dir_name = "TBomb-dev"
-    else:
-        zip_url = "https://github.com/TheSpeedX/TBomb/archive/master.zip"
-        dir_name = "TBomb-master"
-    print(ALL_COLORS[0]+"Downloading ZIP ... "+RESET_ALL)
-    response = requests.get(zip_url)
-    if response.status_code == 200:
-        zip_content = response.content
-        try:
-            with zipfile.ZipFile(BytesIO(zip_content)) as zip_file:
-                for member in zip_file.namelist():
-                    filename = os.path.split(member)
-                    if not filename[1]:
-                        continue
-                    new_filename = os.path.join(
-                        filename[0].replace(dir_name, "."),
-                        filename[1])
-                    source = zip_file.open(member)
-                    target = open(new_filename, "wb")
-                    with source, target:
-                        shutil.copyfileobj(source, target)
-            success = True
-        except Exception:
-            mesgdcrt.FailureMessage("Error occured while extracting !!")
-    if success:
-        mesgdcrt.SuccessMessage("TBomb was updated to the latest version")
-        mesgdcrt.GeneralMessage(
-            "Please run the script again to load the latest version")
-    else:
-        mesgdcrt.FailureMessage("Unable to update TBomb.")
-        mesgdcrt.WarningMessage(
-            "Grab The Latest one From https://github.com/TheSpeedX/TBomb.git")
-
-    sys.exit()
+    mesgdcrt.WarningMessage("Remote self-update is disabled in this maintenance fork.")
+    return
 
 
 def do_git_update():
-    success = False
-    try:
-        print(ALL_COLORS[0]+"UPDATING "+RESET_ALL, end='')
-        process = subprocess.Popen("git checkout . && git pull ",
-                                   shell=True,
-                                   stdout=subprocess.PIPE,
-                                   stderr=subprocess.STDOUT)
-        while process:
-            print(ALL_COLORS[0]+'.'+RESET_ALL, end='')
-            time.sleep(1)
-            returncode = process.poll()
-            if returncode is not None:
-                break
-        success = not process.returncode
-    except Exception:
-        success = False
-    print("\n")
-
-    if success:
-        mesgdcrt.SuccessMessage("TBomb was updated to the latest version")
-        mesgdcrt.GeneralMessage(
-            "Please run the script again to load the latest version")
-    else:
-        mesgdcrt.FailureMessage("Unable to update TBomb.")
-        mesgdcrt.WarningMessage("Make Sure To Install 'git' ")
-        mesgdcrt.GeneralMessage("Then run command:")
-        print(
-            "git checkout . && "
-            "git pull https://github.com/TheSpeedX/TBomb.git HEAD")
-    sys.exit()
+    mesgdcrt.WarningMessage("Remote self-update is disabled in this maintenance fork.")
+    return
 
 
 def update():
-    if shutil.which('git'):
-        do_git_update()
-    else:
-        do_zip_update()
+    mesgdcrt.WarningMessage("Remote self-update is disabled in this maintenance fork.")
+    return
 
 
 def check_for_updates():
-    if DEBUG_MODE:
-        mesgdcrt.WarningMessage(
-            "DEBUG MODE Enabled! Auto-Update check is disabled.")
-        return
-    mesgdcrt.SectionMessage("Checking for updates")
-    fver = requests.get(
-        "https://raw.githubusercontent.com/TheSpeedX/TBomb/master/.version"
-    ).text.strip()
-    if fver != __VERSION__:
-        mesgdcrt.WarningMessage("An update is available")
-        mesgdcrt.GeneralMessage("Starting update...")
-        update()
-    else:
-        mesgdcrt.SuccessMessage("TBomb is up-to-date")
-        mesgdcrt.GeneralMessage("Starting TBomb")
+    return
 
 
 def notifyen():
-    try:
-        if DEBUG_MODE:
-            url = "https://github.com/TheSpeedX/TBomb/raw/dev/.notify"
-        else:
-            url = "https://github.com/TheSpeedX/TBomb/raw/master/.notify"
-        noti = requests.get(url).text.upper()
-        if len(noti) > 10:
-            mesgdcrt.SectionMessage("NOTIFICATION: " + noti)
-            print()
-    except Exception:
-        pass
+    return
 
 
 def get_phone_info():
@@ -246,78 +192,33 @@ def pretty_print(cc, target, success, failed):
     mesgdcrt.SuccessMessage("TBomb was created by SpeedX")
 
 
-def workernode(mode, cc, target, count, delay, max_threads):
-
-    api = APIProvider(cc, target, mode, delay=delay)
+def workernode(mode, cc, target, count, delay, max_threads, prompt=True):
+    """Local-only simulation; no network requests are made."""
     clr()
-    mesgdcrt.SectionMessage("Gearing up the Bomber - Please be patient")
-    mesgdcrt.GeneralMessage(
-        "Please stay connected to the internet during bombing")
-    mesgdcrt.GeneralMessage("API Version   : " + api.api_version)
-    mesgdcrt.GeneralMessage("Target        : " + cc + target)
-    mesgdcrt.GeneralMessage("Amount        : " + str(count))
-    mesgdcrt.GeneralMessage("Threads       : " + str(max_threads) + " threads")
-    mesgdcrt.GeneralMessage("Delay         : " + str(delay) +
-                            " seconds")
-    mesgdcrt.WarningMessage(
-        "This tool was made for fun and research purposes only")
-    print()
-    input(mesgdcrt.CommandMessage(
-        "Press [CTRL+Z] to suspend the bomber or [ENTER] to resume it"))
-
-    if len(APIProvider.api_providers) == 0:
-        mesgdcrt.FailureMessage("Your country/target is not supported yet")
-        mesgdcrt.GeneralMessage("Feel free to reach out to us")
-        input(mesgdcrt.CommandMessage("Press [ENTER] to exit"))
+    mesgdcrt.SectionMessage("TBomb SAFE DRY-RUN")
+    mesgdcrt.GeneralMessage("Mode          : " + mode.upper())
+    mesgdcrt.GeneralMessage("Simulated jobs: " + str(count))
+    mesgdcrt.GeneralMessage("Delay setting : " + str(delay) + " seconds (display only)")
+    mesgdcrt.GeneralMessage("Workers       : " + str(max_threads) + " (display only)")
+    mesgdcrt.WarningMessage("No real phone number or email address is used.")
+    mesgdcrt.SuccessMessage("No SMS, calls, emails, or external API requests were sent.")
+    if prompt:
+        input(mesgdcrt.CommandMessage("Press [ENTER] to return"))
         bann_text()
-        sys.exit()
-
-    success, failed = 0, 0
-    while success < count:
-        with ThreadPoolExecutor(max_workers=max_threads) as executor:
-            jobs = []
-            for i in range(count-success):
-                jobs.append(executor.submit(api.hit))
-
-            for job in as_completed(jobs):
-                result = job.result()
-                if result is None:
-                    mesgdcrt.FailureMessage(
-                        "Bombing limit for your target has been reached")
-                    mesgdcrt.GeneralMessage("Try Again Later !!")
-                    input(mesgdcrt.CommandMessage("Press [ENTER] to exit"))
-                    bann_text()
-                    sys.exit()
-                if result:
-                    success += 1
-                else:
-                    failed += 1
-                clr()
-                pretty_print(cc, target, success, failed)
-    print("\n")
-    mesgdcrt.SuccessMessage("Bombing completed!")
-    time.sleep(1.5)
-    bann_text()
-    sys.exit()
-
 
 def selectnode(mode="sms"):
     mode = mode.lower().strip()
     try:
         clr()
         bann_text()
-        check_intr()
-        check_for_updates()
-        notifyen()
+        mesgdcrt.WarningMessage("SAFE DRY-RUN enforced; network features are disabled.")
 
         max_limit = {"sms": 500, "call": 15, "mail": 200}
         cc, target = "", ""
         if mode in ["sms", "call"]:
-            cc, target = get_phone_info()
-            if cc != "91":
-                max_limit.update({"sms": 100})
+            cc, target = "000", "0000000"
         elif mode == "mail":
-            target = get_mail_info()
+            target = "dry-run@example.invalid"
         else:
             raise KeyboardInterrupt
 
@@ -327,33 +228,33 @@ def selectnode(mode="sms"):
                 message = ("Enter number of {type}".format(type=mode.upper()) +
                            " to send (Max {limit}): ".format(limit=limit))
                 count = int(input(mesgdcrt.CommandMessage(message)).strip())
-                if count > limit or count == 0:
-                    mesgdcrt.WarningMessage("You have requested " + str(count)
-                                            + " {type}".format(
-                                                type=mode.upper()))
-                    mesgdcrt.GeneralMessage(
-                        "Automatically capping the value"
-                        " to {limit}".format(limit=limit))
+                if count < 1:
+                    raise ValueError("job count must be at least 1")
+                if count > limit:
+                    mesgdcrt.WarningMessage("Requested count exceeds the mode limit.")
+                    mesgdcrt.GeneralMessage(f"Capping the value to {limit}.")
                     count = limit
                 delay = float(input(
                     mesgdcrt.CommandMessage("Enter delay time (in seconds): "))
                     .strip())
-                # delay = 0
-                max_thread_limit = (count//10) if (count//10) > 0 else 1
+                if not math.isfinite(delay) or delay < 0:
+                    raise ValueError("delay must be a finite, non-negative number")
+                max_thread_limit = (count // 10) if (count // 10) > 0 else 1
                 max_threads = int(input(
                     mesgdcrt.CommandMessage(
                         "Enter Number of Thread (Recommended: {max_limit}): "
                         .format(max_limit=max_thread_limit)))
                     .strip())
-                max_threads = max_threads if (
-                    max_threads > 0) else max_thread_limit
-                if (count < 0 or delay < 0):
-                    raise Exception
+                if max_threads < 1:
+                    max_threads = max_thread_limit
+                if max_threads > count:
+                    mesgdcrt.WarningMessage("Worker count cannot exceed job count; capping it.")
+                    max_threads = count
                 break
             except KeyboardInterrupt as ki:
                 raise ki
-            except Exception:
-                mesgdcrt.FailureMessage("Read Instructions Carefully !!!")
+            except ValueError as exc:
+                mesgdcrt.FailureMessage("Invalid input: " + str(exc))
                 print()
 
         workernode(mode, cc, target, count, delay, max_threads)
@@ -369,8 +270,8 @@ if sys.version_info[0] != 3:
 
 try:
     country_codes = readisdc()["isdcodes"]
-except FileNotFoundError:
-    update()
+except Exception as exc:
+    raise SystemExit("Unable to load local country data: " + str(exc)) from exc
 
 
 __VERSION__ = get_version()
@@ -404,7 +305,11 @@ parser.add_argument("-mail", "--mail", action="store_true",
 parser.add_argument("-ascii", "--ascii", action="store_true",
                     help="show only characters of standard ASCII set")
 parser.add_argument("-u", "--update", action="store_true",
-                    help="update TBomb")
+                    help="disabled in this safe maintenance fork")
+parser.add_argument("--dry-run", action="store_true",
+                    help="run the local-only simulation (all modes are dry-run)")
+parser.add_argument("--check", action="store_true",
+                    help="validate dependencies and local data without network access")
 parser.add_argument("-c", "--contributors", action="store_true",
                     help="show current TBomb contributors")
 parser.add_argument("-v", "--version", action="store_true",
@@ -416,12 +321,25 @@ if __name__ == "__main__":
     if args.ascii:
         ASCII_MODE = True
         mesgdcrt = MessageDecorator("stat")
-    if args.version:
+    if args.check:
+        try:
+            run_self_check()
+        except Exception as exc:
+            raise SystemExit("Environment check failed: " + str(exc)) from exc
+    elif args.version:
         print("Version: ", __VERSION__)
     elif args.contributors:
         print("Contributors: ", " ".join(__CONTRIBUTORS__))
     elif args.update:
-        update()
+        mesgdcrt.WarningMessage("Remote self-update is disabled in this maintenance fork.")
+    elif args.dry_run:
+        dry_mode = "mail" if args.mail else "call" if args.call else "sms"
+        if dry_mode == "mail":
+            workernode(dry_mode, "", "dry-run@example.invalid",
+                       count=1, delay=0, max_threads=1, prompt=False)
+        else:
+            workernode(dry_mode, "000", "0000000",
+                       count=1, delay=0, max_threads=1, prompt=False)
     elif args.mail:
         selectnode(mode="mail")
     elif args.call:

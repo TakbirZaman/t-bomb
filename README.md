@@ -1,247 +1,132 @@
-<h1 align="center">
-  <br>
-  <a href="https://github.com/TheSpeedX/TBomb"><img src="https://i.ibb.co/F4HBKqm/TBomb.png" alt="TBomb"></a>
-  <br>
-  TBomb v2.1b
-  <br>
-</h1>
+# Start here: install, verify, and test TBomb
 
+Use this section first after cloning. These checks validate the local Python environment and the maintenance branch's safety guard. They do **not** send SMS, place calls, send email, or contact third-party services.
 
-<p align="center">A free and open-source SMS/Call bombing application</p>
+## 1. Windows PowerShell quick test
 
-## Announcement
+```powershell
+git clone https://github.com/TakbirZaman/t-bomb.git
+cd t-bomb
+git switch maintenance/windows-safe-dry-run
 
-**Important Notice:**  
-Due to a combination of low-quality contributions, spam pull requests/issues, and my shift towards exploring new projects, I’ve made the decision to archive this repository. This project has been one of my greatest side projects, and I am deeply grateful for all the support it received. However, maintaining it has become increasingly difficult (special thanks to [@0n1cOn3](https://github.com/0n1cOn3) for handling spammy PRs), and I no longer have the capacity to continue contributing to it.
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
 
-The repository will remain usable via GitHub and PyPI, but I will not be adding new features or making updates. Thank you to everyone who has used and contributed to TBomb, and I wish you all the best.
+# Validate dependencies, local JSON files, and the blocked network-dispatch guard
+python .\bomber.py --check
 
-**The repository will be archived, and no further contributions will be accepted.**
+# Run the original interface in local-only dry-run mode
+python .\bomber.py --dry-run
 
-You can still install and use the tool via Git or PyPI, but please be aware that I will not be maintaining it moving forward.
+# Run regression tests and Python syntax checks
+python -m unittest discover -s tests -v
+python -m py_compile bomber.py utils\provider.py utils\decorators.py
+```
+
+If PowerShell prevents virtual-environment activation, use the environment's Python directly:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe .\bomber.py --check
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe -m py_compile bomber.py utils\provider.py utils\decorators.py
+```
+
+## 2. Linux / macOS quick test
+
+```bash
+git clone https://github.com/TakbirZaman/t-bomb.git
+cd t-bomb
+git switch maintenance/windows-safe-dry-run
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+python bomber.py --check
+python bomber.py --dry-run
+python -m unittest discover -s tests -v
+python -m py_compile bomber.py utils/provider.py utils/decorators.py
+```
+
+## 3. Expected results
+
+- `--check` prints `Environment check: OK`, confirms local data loads, and reports that network dispatch is disabled.
+- `--dry-run` prints `TBomb SAFE DRY-RUN` and confirms no external messages were sent.
+- The unittest command should finish with `OK` and all regression tests passing.
+- The compile command should exit without a syntax error.
+
+If a command fails, copy the complete terminal output (including the command) when reporting the issue.
 
 ---
-## NOTES:
 
+# TBomb — maintained Windows compatibility branch
 
-> **Due to the overuse of script, a bunch of APIs have been taken offline. It is okay if you do not receive all the messages.**
+This repository is a maintenance fork of the archived TBomb project. The original upstream project and its historical endpoint catalogue are preserved for reference.
 
-> **Termux version from Play Store is not supported since 2019, please use the latest version from F-Droid Store!**
+> **Safety and runtime status:** this branch does not send SMS, place calls, send email, or contact the historical third-party endpoints. The old endpoint catalogue is retained as data only. All application modes are local-only simulations. Do not interpret a simulated job or a historical API response string as a delivered message.
 
+## Requirements
 
-- The application requires active internet connection to contact the APIs
-- You would not be charged for any SMS/calls dispatched as a consequence of this script
-- For best performance, use single thread with considerable delay time
-- Always ensure that you are using the latest version of TBomb and have Python 3
-- This application must not be used to cause harm/discomfort/trouble to others
-- By using this, you agree that you cannot hold the contributors responsible for any misuse
+- Python 3.10 or newer
+- Git (to clone the repository)
 
-## Compatibility
-Check your Python version by typing in
-```shell script
-$ python --version
-```
-If you get the following
-```shell script
-Python 3.8.3
-```
-or any version greater than or equal to 3.4, this script has been tested and confirmed to be supported. For obsolete versions of Python (eg 2.7), use discretion while executing the script as it has not been tested there.
+## Windows PowerShell setup
 
-## Features
-
-- Over 15 integrated messaging and calling APIs included with JSON
-- Unlimited (with abuse protection) and super-fast bombing with multithreading
-- Possibility of international API support (APIs are offline)
-- Flexible with addition of newer APIs with the help of JSON documents
-- Actively supported by the developers with frequent updates and bug-fixes
-- Intuitive auto-update feature and notification fetch feature included
-- Recently made free and open-source for community contributions
-- Modular codebase and snippets can be easily embedded in other program
-
-
-## Usage:
-
-### Install by PIP (Recommended)
-
-Before continuing make sure following requirements are satisfied:
-
-- Python version greater than or equal to 3.4 is installed
-- pip is installed for Python 3
-
-Install `tbomb` package by running:
-
-```shell script
-pip3 install tbomb
+```powershell
+git clone https://github.com/TakbirZaman/t-bomb.git
+cd t-bomb
+git switch maintenance/windows-safe-dry-run
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+python .\bomber.py --check
+python .\bomber.py --dry-run
 ```
 
-Run TBomb by just typing:
-```shell script
-tbomb
+If PowerShell blocks virtual-environment activation, run the environment's interpreter directly:
+
+```powershell
+.\.venv\Scripts\python.exe .\bomber.py --check
+.\.venv\Scripts\python.exe .\bomber.py --dry-run
 ```
 
-### Install from GIT
+## Other platforms
 
-#### NOTE 
-
-Git installation methods are not universal and are likely to differ between distributions so installing Git as per the given instructions below may not work. Please check out how to install Git for your Linux distribution [here](https://git-scm.com/). Commands below provide instructions for Debian-based systems.
-
->Running `TBomb.sh` as sudo miscofigures files ownership. It is recommended not to run it as sudo
-
-Run these commands to clone and run TBomb.
-
-#### For Termux
-
-To use the bomber type the following commands in Termux:
-```shell script
-pkg install git -y 
-pkg install python -y 
-git clone https://github.com/TheSpeedX/TBomb.git
-cd TBomb
-./TBomb.sh
+```bash
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+python bomber.py --check
+python bomber.py --dry-run
 ```
 
-#### For iSH
+## Command reference
 
-To use the application, type in the following commands in iSH.
-```shell script
-apk add git
-apk add python3
-apk add py3-pip
-apk add ruby
-gem install toilet
-git clone https://github.com/TheSpeedX/TBomb.git
-cd TBomb
-pip3 install -r requirements.txt
-chmod +x TBomb.sh
-./TBomb.sh
+| Command | Purpose |
+|---|---|
+| `python bomber.py --check` | Validate the required dependency, local JSON data, and disabled-dispatch guard. No network access. |
+| `python bomber.py --dry-run` | Run one local-only simulation. |
+| `python bomber.py --sms` | Interactive local-only SMS-mode simulation. |
+| `python bomber.py --call` | Interactive local-only call-mode simulation. |
+| `python bomber.py --mail` | Interactive local-only mail-mode simulation. |
+| `python bomber.py --version` | Print the project version. |
+
+The `--update` option is intentionally disabled. The application does not perform remote update checks or self-update operations.
+
+## Tests
+
+Run the standard-library test suite:
+
+```powershell
+python -m unittest discover -s tests -v
+python -m py_compile bomber.py utils\provider.py utils\decorators.py
 ```
 
-#### For Debian-based GNU/Linux distributions
+GitHub Actions runs these checks on Windows and Ubuntu across supported Python versions.
 
-To use the application, type in the following commands in GNU/Linux terminal.
-```shell script
-sudo apt install git
-git clone https://github.com/TheSpeedX/TBomb.git
-cd TBomb
-bash TBomb.sh
-```
+## Project history
 
-#### For MacOS
-
-To use the application, type in the following commands in MacOS terminal:
-
-##### Install via Homebrew
-
-```shell script
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-````
-
-##### Install dependencies:
-
-```shell script
-brew install git
-brew install python3
-sudo easy_install pip
-sudo pip install --upgrade pip
-git clone https://github.com/TheSpeedX/TBomb.git
-cd TBomb
-bash TBomb.sh
-```
-
-
-##### Missing Tools on MacOS
-
-The package `toilet` cannot be installed yet on macOS. But TBomb does still work.
-
-### Demonstrative Video:
-
-- Watch Indian Bombing Method [here](https://youtu.be/9KWkwsr_QGw)  
-- Watch International Bombing Method [here](https://youtu.be/JqsHkyIcnPM).  
-
-## Contributors
-
-- Catch **[t0xic0der](https://github.com/t0xic0der)** at https://atlasdoc.netlify.app
-- Check **[Avinash](https://github.com/AvinashReddy3108)** at https://github.com/AvinashReddy3108
-- Mail **[scpketer](https://github.com/scpketer)** at scpketer@protonmail.ch
-- Mail **[0n1cOn3](https://github.com/0n1cOn3)** at 0n1cOn3@gmx.ch
-- Ping **Rieltar** at https://t.me/RieltarReborn
-- Check **[Bishal](https://github.com/kbshal)** at https://github.com/kbshal
-
-
-### Donators:
-
-- **[34D30Y](34db0y@protonmail.com)**
-- **SC AMAN**
-
-### TODO:
-
-- [x] Make Code More Readable and Extensible
-- [ ] Add More Mail Spam APIs
-- [ ] Add More SMS Spam APIs
-- [ ] Add More Call Spam APIs
-- [ ] Resolve threading issue in some devices
-
-## FAQ
-
-**Q:** Is there any TBomb Website/App ?
-
-**A:** There is no official website/app yet.The only official releases of TBomb are published in [Github](https://github.com/TheSpeedX/TBomb) and [PyPi](https://pypi.org/project/tbomb)
-##
-**Q:** Poor Internet Connection Detected:
-
-**A:** Here are a few stuff you can try:
-- Check your connection.
-- Make sure `openssl` is installed.
-- Try to `ping` any remote site/address to be sure.
-- Try to reinstall if nothing works.
-##
-**Q:** Do you support "X" Country?
-
-**A:** Most Countries are supported for SMS and only India for calls. The SMS delivery rate might be different for different countries.
-##
-**Q:** Can you add support for "X" Country?
-
-**A:** We do what we can, but we cannot promise. Please stay tuned for future support. If you are ready to help then maybe we can do faster.
-##
-**Q:** Why is the limit so low?
-
-**A:** Due the amount of requests, the APIs can die. To prevent a bigger outtake of TBomb, it has been limited. 
-##
-**Q:** Help, I got the error that the requirements aren't installed, even when the installer has successfully reached the main menu
-
-**A:** First, make sure `python3` and `pip3` are installed. 
-- The Easy Method:  
-   `pip3 install tbomb`  
-    Then execute by simply running `tbomb`
-- The Git Method:  
-    Clone the repo and Switch to the TBomb Directory and execute this command:  
-    `pip3 install -r requirements.txt`
-##
-**Q:** Help, It says `command 'tbomb' not found` after installing PIP version!
-
-**A:** Try running `sudo pip3 install tbomb`
-##
-**Q:** Help, I can't execute TBomb.sh!
-
-**A:** Run TBomb Directly with `python3 bomber.py`
-##
-**Q:** Should I use VPN? 
-
-**A:** No, If you are facing high fail rate as TBomb can fail due the high response time or API restrictions.
-##
-**Q:** How to get protection ?
-
-**A:** Use OTP blockers and activate DND.
-##
-**Q:** Why does it fail?
-
-**A:** Due to the overuse of script, a bunch of APIs have been taken offline. It is okay if you do not receive all the messages.
-##
-### Support
-
-For Queries: [Telegram Group](https://t.me/TBombChat)  
-Contributions, issues, and feature requests are welcome!  
-Give a ★ if you like this project!
-
-<p align="right"> Last FAQ Update: 08.08.2021 </p>
-"# t-bomb" 
+TBomb was originally created by [TheSpeedX](https://github.com/TheSpeedX/TBomb) and contributors. The upstream repository was archived. This branch focuses on maintainability, Windows compatibility, local validation, and regression coverage; it does not claim to restore the archived third-party integrations.
