@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 from messaging_service import create_app
+from twilio.request_validator import RequestValidator
 
 class MessagingServiceTests(unittest.TestCase):
     def setUp(self):
@@ -64,6 +65,21 @@ class MessagingServiceTests(unittest.TestCase):
             data={"MessageSid": "SM" + "2" * 32, "MessageStatus": "delivered"},
             headers={"X-Twilio-Signature": "invalid"})
         self.assertEqual(response.status_code, 403)
+
+    @patch("messaging_service.Client")
+    def test_signed_delivery_callback_updates_persisted_status(self, client_cls):
+        fake = type("Message", (), {"sid": "SM" + "3" * 32, "status": "queued"})()
+        client_cls.return_value.messages.create.return_value = fake
+        self.client.post("/api/messages", json={"to": self.phone, "body": "callback test"},
+                         headers=self.headers)
+        callback_url = "https://example.test/webhooks/twilio/status"
+        params = {"MessageSid": fake.sid, "MessageStatus": "delivered"}
+        signature = RequestValidator("test-auth-token").compute_signature(callback_url, params)
+        callback = self.client.post("/webhooks/twilio/status", data=params,
+                                    headers={"X-Twilio-Signature": signature})
+        self.assertEqual(callback.status_code, 204)
+        status = self.client.get("/api/messages/" + fake.sid, headers=self.headers)
+        self.assertEqual(status.json["status"], "delivered")
 
 if __name__ == "__main__":
     unittest.main()
