@@ -21,14 +21,14 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 
 try:
-    import requests
     from colorama import Fore, Style
-except ImportError:
-    print("\tSome dependencies could not be imported (possibly not installed)")
-    print(
-        "Type `pip3 install -r requirements.txt` to "
-        " install all required packages")
-    sys.exit(1)
+except ImportError as exc:
+    dependency = getattr(exc, "name", None) or "a required package"
+    raise SystemExit(
+        f"Missing dependency: {dependency}.\n"
+        f"Install project dependencies with: "
+        f'"{sys.executable}" -m pip install -r requirements.txt'
+    ) from exc
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -40,6 +40,38 @@ def readisdc():
             return json.load(file)
     except (OSError, json.JSONDecodeError) as exc:
         raise RuntimeError("Unable to load local country data: " + str(exc)) from exc
+
+
+def run_self_check():
+    """Validate local runtime data and confirm network dispatch stays disabled."""
+    country_data = readisdc()
+    if not isinstance(country_data.get("isdcodes"), dict):
+        raise RuntimeError("isdcodes.json has an invalid schema: expected an 'isdcodes' object")
+
+    provider_path = BASE_DIR / "apidata.json"
+    try:
+        with provider_path.open(encoding="utf-8") as stream:
+            provider_data = json.load(stream)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise RuntimeError("Unable to load local provider data: " + str(exc)) from exc
+    if not isinstance(provider_data, dict):
+        raise RuntimeError("apidata.json has an invalid schema: expected a JSON object")
+
+    from utils.provider import APIProvider
+    provider = APIProvider("880", "0000000", "sms")
+    try:
+        provider.request()
+    except RuntimeError as exc:
+        if "disabled" not in str(exc).lower():
+            raise
+    else:
+        raise RuntimeError("Network dispatch guard is not active")
+
+    print("Environment check: OK")
+    print("Country data: OK")
+    print("Provider data: OK")
+    print("Network dispatch: disabled (expected)")
+    return True
 
 
 def get_version():
@@ -275,6 +307,8 @@ parser.add_argument("-u", "--update", action="store_true",
                     help="disabled in this safe maintenance fork")
 parser.add_argument("--dry-run", action="store_true",
                     help="run the local-only simulation (all modes are dry-run)")
+parser.add_argument("--check", action="store_true",
+                    help="validate dependencies and local data without network access")
 parser.add_argument("-c", "--contributors", action="store_true",
                     help="show current TBomb contributors")
 parser.add_argument("-v", "--version", action="store_true",
@@ -286,7 +320,12 @@ if __name__ == "__main__":
     if args.ascii:
         ASCII_MODE = True
         mesgdcrt = MessageDecorator("stat")
-    if args.version:
+    if args.check:
+        try:
+            run_self_check()
+        except Exception as exc:
+            raise SystemExit("Environment check failed: " + str(exc)) from exc
+    elif args.version:
         print("Version: ", __VERSION__)
     elif args.contributors:
         print("Contributors: ", " ".join(__CONTRIBUTORS__))
