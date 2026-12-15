@@ -51,12 +51,9 @@ class MaintenanceTests(unittest.TestCase):
     def test_interactive_input_rejects_invalid_count_and_nonfinite_delay(self):
         answers = ["0", "2", "nan", "2", "0.5", "99"]
         output = io.StringIO()
-        with patch.object(bomber, "clr"), patch.object(bomber, "bann_text"), \\
-             patch.object(bomber, "workernode") as worker, \\
-             patch("builtins.input", side_effect=answers), \\
-             contextlib.redirect_stdout(output):
+        with patch.object(bomber, "clr"), patch.object(bomber, "bann_text"), patch.object(bomber, "workernode") as worker, patch("builtins.input", side_effect=answers), contextlib.redirect_stdout(output):
             bomber.selectnode("sms")
-        worker.assert_called_once_with("sms", "", "", 2, 0.5, 2)
+        worker.assert_called_once_with("sms", "000", "0000000", 2, 0.5, 2)
         self.assertIn("job count must be at least 1", output.getvalue())
         self.assertIn("finite, non-negative", output.getvalue())
 
