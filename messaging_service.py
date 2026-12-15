@@ -143,7 +143,11 @@ def create_app(test_config=None):
         token, signature = app.config["TWILIO_AUTH_TOKEN"], request.headers.get("X-Twilio-Signature", "")
         if not token:
             return jsonify(error="webhook validation is not configured"), 503
-        if not RequestValidator(token).validate(request.url, request.form, signature):
+        public_base = app.config["PUBLIC_BASE_URL"]
+        callback_url = public_base + request.path if public_base else request.url
+        if request.query_string:
+            callback_url += "?" + request.query_string.decode("utf-8")
+        if not RequestValidator(token).validate(callback_url, request.form, signature):
             return jsonify(error="invalid Twilio signature"), 403
         sid, status = request.form.get("MessageSid", ""), request.form.get("MessageStatus", "").lower()
         error_code = request.form.get("ErrorCode") or None
