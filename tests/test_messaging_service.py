@@ -60,6 +60,17 @@ class MessagingServiceTests(unittest.TestCase):
         status = self.client.get("/api/messages/" + fake.sid, headers=self.headers)
         self.assertEqual(status.json["status"], "queued")
 
+    @patch("messaging_service.Client")
+    def test_recipient_cooldown_blocks_immediate_repeat(self, client_cls):
+        fake = type("Message", (), {"sid": "SM" + "4" * 32, "status": "queued"})()
+        client_cls.return_value.messages.create.return_value = fake
+        payload = {"to": self.phone, "body": "single notification"}
+        first = self.client.post("/api/messages", json=payload, headers=self.headers)
+        second = self.client.post("/api/messages", json=payload, headers=self.headers)
+        self.assertEqual(first.status_code, 202)
+        self.assertEqual(second.status_code, 429)
+        client_cls.return_value.messages.create.assert_called_once()
+
     def test_webhook_rejects_invalid_signature(self):
         response = self.client.post("/webhooks/twilio/status",
             data={"MessageSid": "SM" + "2" * 32, "MessageStatus": "delivered"},
